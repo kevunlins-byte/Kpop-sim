@@ -1,0 +1,85 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>K-POP Entertainment Simulator</title><style>
+:root{--bg:#f3f2f8;--card:#fff;--ink:#1c1833;--side:#211a45;--ac:#6b4ce6;--mut:#6d6885}
+*{box-sizing:border-box}body{margin:0;font:16px -apple-system,sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+nav{width:190px;background:var(--side);padding:12px;flex:none}nav button{display:block;width:100%;text-align:left;background:none;color:#ddd8ff;margin:2px 0}nav button.on{background:var(--ac);color:#fff}
+main{flex:1;padding:18px;min-width:0}button{font:inherit;border:0;border-radius:8px;padding:10px 14px;background:var(--ac);color:#fff;min-height:44px}
+input,select,textarea{font:inherit;padding:9px;border:1px solid #ccc8dd;border-radius:8px;margin:3px;max-width:100%}
+.c{background:var(--card);border-radius:12px;padding:14px;margin:10px 0;overflow-x:auto}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.g .c{margin:0}b.n{display:block;font-size:24px}
+table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid #eceaf3;text-align:left;white-space:nowrap}small{color:var(--mut)}
+@media(max-width:800px){body{display:block}nav{width:auto;display:flex;overflow-x:auto}nav button{width:auto;white-space:nowrap}}
+</style></head><body><nav id="nav"></nav><main id="app"></main><script>
+let S=null,tab='Panel',timer=null,db;
+const $=id=>document.getElementById(id),v=id=>$(id).value.trim(),R=(a,b)=>Math.floor(a+Math.random()*(b-a+1)),pick=a=>a[R(0,a.length-1)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const usd=n=>(n<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString('en-US'),num=n=>Math.round(n).toLocaleString('en-US');
+const STATS=['Vocal','Rap','Baile','Visual','Carisma','Composición'];
+const TYPES={'Digital Single':[60000,1],'Single':[90000,2],'Mini Album':[220000,5],'Full Album':[450000,10]};
+const CONC=['Cute','Y2K','Girl Crush','Boy Crush','Elegant','Dark','Cyberpunk','High Teen','Fantasy','Fresh','Retro','R&B','Hip-Hop','Experimental'];
+const RIV=['Haneul Ent.','Moonrise Labels','KQB Music','Seorin Company'];
+const log=t=>{S.news.unshift(`Día ${S.day}: ${t}`);S.news.length=Math.min(S.news.length,60)};
+const money=(n,cat)=>{S.cash+=n;S.ledger.push({d:S.day,n,cat});};
+const avg=a=>STATS.reduce((s,k)=>s+a.st[k],0)/STATS.length;
+function create(){let size=+v('size');S={name:v('cn')||'Mi Agencia',ceo:v('ceo')||'CEO',size,cash:2000000,day:1,rep:50,artists:[],groups:[],songs:[],rivals:[],ledger:[],news:[],trophies:0,pool:[]};for(let i=0;i<8;i++)rival();scout();log('Se funda '+S.name);save();render()}
+function scout(){const N=['Minji','Jiwoo','Haru','Seojun','Yuna','Taeyang','Sora','Hyunwoo','Mina','Riku','Dain','Jaemin','Nari','Kai'],A=['Kim','Lee','Park','Choi','Jung','Kang','Sato','Wang'];
+S.pool=[0,1,2,3].map(()=>({name:pick(N),last:pick(A),age:R(11,22),nat:pick(['Corea del Sur','Japón','China','Tailandia','EE. UU.','Rep. Dominicana']),st:Object.fromEntries(STATS.map(k=>[k,R(15,70)])),health:100,pop:1,focus:'Vocal',group:null}))}
+function audition(){if(S.cash<8000)return alertx('Sin fondos');money(-8000,'Audiciones');scout();done()}
+function hire(i){let a=S.pool[i];if(S.cash<15000)return alertx('Sin fondos');money(-15000,'Contratos');a.id=Date.now()+i;a.until=S.day+2555;S.artists.push(a);S.pool.splice(i,1);log(`${a.name} firma contrato de trainee (7 años)`+(a.age<19?' con tutela, escuela y horario protegido':''));done()}
+function release_(id){S.artists=S.artists.filter(a=>a.id!==id);S.groups.forEach(g=>g.m=g.m.filter(x=>x!==id));money(-10000,'Rescisión');done()}
+function makeGroup(){let m=[...document.querySelectorAll('.mm:checked')].map(e=>+e.value);if(!m.length||!v('gn'))return alertx('Pon un nombre y elige integrantes');if(S.cash<50000)return alertx('Sin fondos');money(-50000,'Debut');let g={id:Date.now(),name:v('gn'),fan:v('fn')||'Fandom',concept:v('gc'),m,fans:500,pop:5,status:'Activo'};S.groups.push(g);m.forEach(id=>S.artists.find(a=>a.id===id).group=g.id);log(`Nace ${g.name} (${g.concept}); fandom: ${g.fan}`);done()}
+function produce(){let g=S.groups.find(x=>x.id==v('pg')),t=v('pt'),[cost,tracks]=TYPES[t],promo=Math.max(0,+v('pp')||0),prod=+v('pq'),total=cost*prod+promo;
+if(!g||!v('pn'))return alertx('Falta grupo o título');if(g.status!=='Activo'||!g.m.length)return alertx('El grupo no está disponible');if(S.cash<total)return alertx('Cuesta '+usd(total));
+let m=g.m.map(id=>S.artists.find(a=>a.id===id)),skill=m.reduce((s,a)=>s+avg(a)*(a.health/100),0)/m.length;
+let q=Math.min(100,skill*.7+prod*12+R(-12,18));money(-total,'Producción y marketing');
+S.songs.push({title:v('pn'),g:g.id,type:t,tracks,q:Math.round(q),promo,out:S.day+14,power:0,age:0,rank:null,peak:null,streams:0,views:0,sales:0,hist:[]});log(`${g.name} anuncia "${v('pn')}" (sale el día ${S.day+14})`);done()}
+function rival(){S.rivals.push({title:pick(['Neon','Bloom','Gravity','Poison','Echo','Halo','Rush','Mirage'])+' '+pick(['Love','City','Dream','Fire','Wave','Kiss']),ag:pick(RIV),power:R(20,95),age:0})}
+const curve=(s,a)=>s*Math.min(1,.45+a*.08)*Math.pow(.965,Math.max(0,a-7));
+function rankOf(p){let r=1+Math.round(150*Math.exp(-p/22))+S.rivals.filter(x=>curve(x.power,x.age)>p).length;return r>100?null:r}
+function day(){S.day++;S.ledger=S.ledger.filter(x=>x.d>S.day-30);
+money(-([0,600,1500,3500][S.size]+S.artists.length*120),'Salarios y alquiler');
+S.artists.forEach(a=>{let minor=a.age<19;if(a.health<40){a.health+=6;return}
+if(Math.random()<(minor?.15:.25))a.st[a.focus]=Math.min(100,a.st[a.focus]+1);a.health=Math.max(0,Math.min(100,a.health+(minor?1:R(-2,2))));if(S.day%365===0)a.age++});
+if(Math.random()<.25)rival();S.rivals.forEach(x=>x.age++);S.rivals=S.rivals.filter(x=>x.age<60);
+S.songs.forEach(s=>{if(S.day<s.out)return;let g=S.groups.find(x=>x.id===s.g);if(!g)return;
+if(S.day===s.out){s.power=s.q*.55+g.pop*.35+Math.min(25,Math.sqrt(s.promo)/12)+R(-15,12);s.sales=Math.round(g.fans*(s.q/80)*(s.tracks>2?1.4:.2));money(s.sales*(s.tracks>2?7:2),'Ventas físicas');log(`Sale "${s.title}" de ${g.name}`)}
+s.age++;if(s.age<20&&Math.random()<.01){s.power+=18;log(`"${s.title}" se vuelve viral en TikTok`)}
+let p=curve(s.power,s.age),d=Math.round(Math.pow(Math.max(0,p),2.6)*R(3,6)*(1+g.fans/200000)/3);s.streams+=d;s.views+=Math.round(d*.6);s.rank=rankOf(p);if(s.rank&&(!s.peak||s.rank<s.peak))s.peak=s.rank;
+s.hist.push(s.rank||101);if(s.hist.length>30)s.hist.shift();
+money(d*.004,'Streaming');money(d*.0009,'YouTube');
+let nf=Math.round(d/400);g.fans+=nf;g.pop=Math.min(100,g.pop+p/1500);
+if(s.age===7&&s.rank&&s.rank<=10){S.trophies++;S.rep=Math.min(100,S.rep+3);g.fans+=5000;log(`${g.name} gana en Music Bank con "${s.title}"`)}});
+S.groups.forEach(g=>{money(g.fans*.012,'Merch y membresías');g.pop=Math.max(1,g.pop-.05)});
+if(Math.random()<.04){let e=pick([['Una marca ofrece un anuncio',40000,2],['Problema de distribución',-12000,-1],['Rumor sin pruebas; se publica un comunicado',-3000,-3],['Elogios a tu programa de cuidado de trainees',0,4],['Licencia para un drama',25000,1]]);if(S.artists.length){money(e[1],e[1]>0?'Publicidad':'Imprevistos');S.rep=Math.max(0,Math.min(100,S.rep+e[2]));log(e[0])}}
+if(S.day%365===0){let best=Math.max(0,...S.songs.map(s=>s.streams));let w=best>3e6;if(w){S.trophies++;S.rep=Math.min(100,S.rep+8)}log(w?'¡Ganas Canción del Año en los premios anuales!':'Los premios anuales pasan sin trofeo para tu agencia')}}
+function advance(n){for(let i=0;i<n;i++){day();if(S.cash<-200000){stop();log('Deuda crítica: recorta gastos');break}}done()}
+function stop(){clearInterval(timer);timer=null}
+function play(){timer?stop():timer=setInterval(()=>advance(1),1500);render()}
+function rest(id){let a=S.artists.find(x=>x.id===id);a.health=Math.min(100,a.health+25);money(-2000,'Bienestar');done()}
+function focus(id,k){S.artists.find(x=>x.id===id).focus=k;save()}
+function hiatus(id){let g=S.groups.find(x=>x.id===id);g.status=g.status==='Activo'?'Hiatus':'Activo';done()}
+function disband(id){S.artists.forEach(a=>{if(a.group===id)a.group=null});S.groups=S.groups.filter(g=>g.id!==id);done()}
+function post(id){let g=S.groups.find(x=>x.id===id);if(g.posted===S.day)return alertx('Ya publicaste hoy');g.posted=S.day;let n=Math.round((g.fans*.03+50)*R(0,6)/3);g.fans+=n;log(`${g.name} publica un teaser: +${num(n)} fans. Fan: "${pick(n>g.fans*.03?['¡El concepto es increíble!','Necesito el comeback YA','Qué visuales']:['Esperaba más','Cuiden sus horarios','Está bien, supongo'])}"`);done()}
+function alertx(m){$('msg').textContent=m;$('msg').scrollIntoView()}
+function done(){save();render()}
+const card=(t,n)=>`<div class="c"><small>${t}</small><b class="n">${n}</b></div>`;
+const table=(h,r)=>r.length?`<div class="c"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join('')}</tr>`).join('')}</table></div>`:'<div class="c">Aún no hay datos.</div>';
+const sel=(id,o,extra='')=>`<select id="${id}" ${extra}>${o.map(x=>Array.isArray(x)?`<option value="${x[0]}">${esc(x[1])}</option>`:`<option>${x}</option>`).join('')}</select>`;
+const gname=id=>esc((S.groups.find(g=>g.id===id)||{name:'(disuelto)'}).name);
+const chart=h=>h.length<2?'':`<svg viewBox="0 0 290 60" width="200" height="42"><polyline fill="none" stroke="#6b4ce6" stroke-width="3" points="${h.map((r,i)=>i*10+','+(r/101*55+2)).join(' ')}"/></svg>`;
+const net=()=>S.ledger.reduce((s,x)=>s+x.n,0);
+const V={
+Panel:()=>`<div class="g">${card('Dinero',usd(S.cash))+card('Balance 30 días',usd(net()))+card('Reputación',S.rep+'/100')+card('Trofeos',S.trophies)+card('Fans',num(S.groups.reduce((s,g)=>s+g.fans,0)))+card('Valoración',usd(S.cash+S.groups.reduce((s,g)=>s+g.fans*15,0)))}</div><div class="c">${S.news.slice(0,6).map(esc).join('<br>')}</div>`,
+Artistas:()=>`<button onclick="audition()">Nueva audición ($8,000)</button>`+table(['Candidato','Edad','País','Media',''],S.pool.map((a,i)=>[a.name+' '+a.last,a.age,a.nat,Math.round(avg(a)),`<button onclick="hire(${i})">Contratar ($15,000)</button>`]))+table(['Artista','Edad',...STATS,'Salud','Entrena',''],S.artists.map(a=>[esc(a.name+' '+a.last),a.age,...STATS.map(k=>a.st[k]),a.health,`<select onchange="focus(${a.id},this.value)">${STATS.map(k=>`<option ${k===a.focus?'selected':''}>${k}</option>`).join('')}</select>`,`<button onclick="rest(${a.id})">Descanso</button> <button onclick="release_(${a.id})">Rescindir</button>`])),
+Grupos:()=>`<div class="c"><input id="gn" placeholder="Nombre del grupo"><input id="fn" placeholder="Fandom">${sel('gc',CONC)}<div>${S.artists.filter(a=>!a.group).map(a=>`<label><input type="checkbox" class="mm" value="${a.id}">${esc(a.name)} </label>`).join('')||'Contrata artistas sin grupo.'}</div><button onclick="makeGroup()">Debutar grupo o solista ($50,000)</button></div>`+table(['Grupo','Integrantes','Fans','Popularidad','Estado',''],S.groups.map(g=>[esc(g.name),g.m.length,num(g.fans),Math.round(g.pop),g.status,`<button onclick="post(${g.id})">Publicar teaser</button> <button onclick="hiatus(${g.id})">Hiatus/volver</button> <button onclick="disband(${g.id})">Disolver</button>`])),
+Producción:()=>`<div class="c">${sel('pg',S.groups.map(g=>[g.id,g.name]))}<input id="pn" placeholder="Título">${sel('pt',Object.keys(TYPES))}<br>Producción ${sel('pq',[[1,'Estándar (x1)'],[2,'Alta (x2)'],[3,'Premium (x3)']])}<br>Marketing USD <input id="pp" type="number" value="30000"><br><small>Base: ${Object.entries(TYPES).map(([k,x])=>k+' '+usd(x[0])).join(', ')}</small><br><button onclick="produce()">Programar lanzamiento</button></div>`+table(['Título','Grupo','Calidad','Sale día'],S.songs.map(s=>[esc(s.title),gname(s.g),s.q,s.out])),
+Charts:()=>table(['Título','Grupo','Melon','Peak','30 días','Streams','Vistas MV','Ventas'],S.songs.filter(s=>s.age).map(s=>[esc(s.title),gname(s.g),s.rank?'#'+s.rank:'Fuera',s.peak?'#'+s.peak:'-',chart(s.hist),num(s.streams),num(s.views),num(s.sales)]))+'<h3>Competencia</h3>'+table(['Canción','Agencia','Melon'],S.rivals.map(x=>[x.title,x.ag,rankOf(curve(x.power,x.age))]).filter(x=>x[2]).sort((a,b)=>a[2]-b[2]).slice(0,10)),
+Finanzas:()=>{let c={};S.ledger.forEach(x=>c[x.cat]=(c[x.cat]||0)+x.n);return `<div class="g">${card('Disponible',usd(S.cash))+card('Deuda',usd(Math.max(0,-S.cash)))+card('Balance 30 días',usd(net()))}</div>`+table(['Concepto (30 días)','Importe'],Object.entries(c).map(([k,n])=>[k,usd(n)]))},
+Noticias:()=>`<div class="c">${S.news.map(esc).join('<br>')}</div>`,
+Ajustes:()=>`<div class="c"><button onclick="$('io').value=JSON.stringify(S)">Exportar partida</button> <button onclick="imp()">Importar texto</button> <button onclick="wipe()">${S.sure?'Toca otra vez para borrar':'Eliminar partida'}</button><br><textarea id="io" rows="8" style="width:100%" placeholder="Copia o pega aquí la partida"></textarea></div>`};
+function imp(){try{let d=JSON.parse(v('io'));if(!Array.isArray(d.artists))throw 0;S=d;done()}catch(e){alertx('Ese texto no es una partida válida')}}
+function wipe(){if(!S.sure){S.sure=1;return render()}stop();S=null;save();render()}
+function render(){if(!S){$('nav').innerHTML='';$('app').innerHTML=`<h1>Funda tu agencia</h1><div class="c"><input id="cn" placeholder="Nombre de la empresa"><input id="ceo" placeholder="Nombre del CEO">${sel('size',[[1,'Pequeña'],[2,'Mediana'],[3,'Grande']])}<br><button onclick="create()">Empezar con $2,000,000</button></div>`;return}
+$('nav').innerHTML=Object.keys(V).map(k=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';render()">${k}</button>`).join('');
+$('app').innerHTML=`<h2>${esc(S.name)}, día ${S.day}</h2><button onclick="advance(1)">+1 día</button> <button onclick="advance(7)">+1 semana</button> <button onclick="advance(30)">+1 mes</button> <button onclick="play()">${timer?'Pausa':'Reproducir'}</button><p id="msg" style="color:#b3261e"></p>`+V[tab]()}
+function save(){if(db)db.transaction('s','readwrite').objectStore('s').put(S,'partida')}
+try{let q=indexedDB.open('kpop',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>{db=q.result;let g=db.transaction('s').objectStore('s').get('partida');g.onsuccess=()=>{S=g.result||null;render()}};q.onerror=render}catch(e){render()}
+</script></body></html>
