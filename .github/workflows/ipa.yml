@@ -1,0 +1,16 @@
+name: Crear IPA
+on: [push, workflow_dispatch]
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir www && cp index.html www/
+      - run: npm install
+      - run: npx cap add ios && npx cap sync ios
+      - run: xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - run: mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ && zip -qr KpopSim.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: KpopSim-ipa, path: KpopSim.ipa }
